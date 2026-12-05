@@ -28,12 +28,13 @@ export async function GET(
   const searchParams = request.nextUrl.searchParams;
   const size = searchParams.get("size") ?? "thumb";
   const isDownload = searchParams.get("download") === "1";
-  const requestedName = searchParams.get("name")?.replace(/[^\w.\- ]+/g, "_") || `${fileId}.jpg`;
+  const requestedName =
+    searchParams.get("name")?.replace(/[^\w.\- ]+/g, "_") || `${fileId}.jpg`;
 
   try {
-    let imageResponse: Response | null = null;
+    let mediaResponse: Response | null = null;
 
-    // Use Drive's resized thumbnail CDN for grid/lightbox views to keep loading fast
+    // Use Drive's resized thumbnail CDN for grid/lightbox preview images (works for both photos and videos)
     if (!isDownload && size in SIZE_WIDTH_MAP) {
       const metaRes = await fetch(
         `${DRIVE_API_BASE}/${fileId}?fields=thumbnailLink,mimeType&key=${encodeURIComponent(apiKey)}&supportsAllDrives=true`,
@@ -47,33 +48,51 @@ export async function GET(
         };
 
         if (meta.thumbnailLink) {
-          const sizedUrl = meta.thumbnailLink.replace(/=s\d+$/, `=w${SIZE_WIDTH_MAP[size]}`);
+          const sizedUrl = meta.thumbnailLink.replace(
+            /=s\d+$/,
+            `=w${SIZE_WIDTH_MAP[size]}`
+          );
           const thumbRes = await fetch(sizedUrl);
           if (thumbRes.ok) {
-            imageResponse = thumbRes;
+            mediaResponse = thumbRes;
           }
         }
       }
     }
 
-    // Fallback or full-resolution download via alt=media
-    if (!imageResponse) {
+    // Fallback or full-resolution download / video streaming via alt=media
+    if (!mediaResponse) {
       const mediaUrl = `${DRIVE_API_BASE}/${fileId}?alt=media&key=${encodeURIComponent(apiKey)}&supportsAllDrives=true`;
-      imageResponse = await fetch(mediaUrl);
+      const upstreamHeaders: HeadersInit = {};
+      const rangeHeader = request.headers.get("range");
+      if (rangeHeader && !isDownload) {
+        upstreamHeaders["Range"] = rangeHeader;
+      }
+      mediaResponse = await fetch(mediaUrl, { headers: upstreamHeaders });
     }
 
-    if (!imageResponse.ok || !imageResponse.body) {
+    if (!mediaResponse.ok || !mediaResponse.body) {
       return NextResponse.json(
-        { error: "Unable to fetch image from Google Drive" },
-        { status: imageResponse.status || 502 }
+        { error: "Unable to fetch media from Google Drive" },
+        { status: mediaResponse.status || 502 }
       );
     }
 
     const headers = new Headers();
     headers.set(
       "Content-Type",
-      imageResponse.headers.get("content-type") || "image/jpeg"
+      mediaResponse.headers.get("content-type") || "application/octet-stream"
     );
+
+    const contentLength = mediaResponse.headers.get("content-length");
+    if (contentLength) headers.set("Content-Length", contentLength);
+
+    const contentRange = mediaResponse.headers.get("content-range");
+    if (contentRange) headers.set("Content-Range", contentRange);
+
+    const acceptRanges = mediaResponse.headers.get("accept-ranges");
+    if (acceptRanges) headers.set("Accept-Ranges", acceptRanges);
+
     headers.set(
       "Cache-Control",
       "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400"
@@ -83,13 +102,13 @@ export async function GET(
       headers.set("Content-Disposition", `attachment; filename="${requestedName}"`);
     }
 
-    return new NextResponse(imageResponse.body, {
-      status: 200,
+    return new NextResponse(mediaResponse.body, {
+      status: mediaResponse.status === 206 ? 206 : 200,
       headers,
     });
   } catch {
     return NextResponse.json(
-      { error: "Failed to proxy image from Google Drive" },
+      { error: "Failed to proxy media from Google Drive" },
       { status: 502 }
     );
   }

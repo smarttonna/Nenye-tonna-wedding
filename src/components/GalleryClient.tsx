@@ -55,9 +55,10 @@ export function GalleryClient({
   }, [photos, activeCollection, showFavoritesOnly, favorites]);
 
   const heroPhoto = useMemo(() => {
+    const images = photos.filter((photo) => photo.kind === "image");
     return (
-      photos.find((photo) => /^cover(\.[^.]+)?$/i.test(photo.name.trim())) ??
-      photos[0]
+      images.find((photo) => /^cover(\.[^.]+)?$/i.test(photo.name.trim())) ??
+      images[0]
     );
   }, [photos]);
   const activePhoto =
@@ -263,7 +264,7 @@ export function GalleryClient({
                   <button
                     type="button"
                     onClick={() => openLightbox(index)}
-                    className="block w-full text-left cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
+                    className="relative block w-full text-left cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
                     aria-label={`View ${photo.name}`}
                   >
                     <img
@@ -274,6 +275,16 @@ export function GalleryClient({
                       loading="lazy"
                       className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
                     />
+                    {photo.kind === "video" && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0 flex items-center justify-center bg-black/20"
+                      >
+                        <span className="h-12 w-12 rounded-full bg-white/90 text-stone-900 flex items-center justify-center text-base pl-0.5 shadow-md">
+                          ▶
+                        </span>
+                      </span>
+                    )}
                   </button>
 
                   {/* Hover Action Overlay */}
@@ -365,11 +376,23 @@ export function GalleryClient({
                 </button>
               )}
 
-              <img
-                src={`/api/image/${activePhoto.id}?size=medium`}
-                alt={activePhoto.name}
-                className="max-h-[82vh] max-w-[92vw] w-auto h-auto object-contain select-none"
-              />
+              {activePhoto.kind === "video" ? (
+                <video
+                  key={activePhoto.id}
+                  src={`/api/image/${activePhoto.id}?size=full`}
+                  poster={`/api/image/${activePhoto.id}?size=medium`}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="max-h-[82vh] max-w-[92vw] w-auto h-auto bg-black"
+                />
+              ) : (
+                <img
+                  src={`/api/image/${activePhoto.id}?size=medium`}
+                  alt={activePhoto.name}
+                  className="max-h-[82vh] max-w-[92vw] w-auto h-auto object-contain select-none"
+                />
+              )}
 
               {filteredPhotos.length > 1 && (
                 <button

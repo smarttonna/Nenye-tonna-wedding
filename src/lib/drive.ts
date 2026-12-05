@@ -2,6 +2,7 @@ export interface GalleryPhoto {
   id: string;
   name: string;
   mimeType: string;
+  kind: "image" | "video";
   width: number;
   height: number;
   collection: string;
@@ -24,10 +25,35 @@ interface DriveFile {
     width?: number;
     height?: number;
   };
+  videoMediaMetadata?: {
+    width?: number;
+    height?: number;
+  };
 }
 
 const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3/files";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
+const MEDIA_QUERY_FILTER =
+  "(mimeType contains 'image/' or mimeType contains 'video/') and trashed = false";
+const MEDIA_FIELDS =
+  "id, name, mimeType, imageMediaMetadata(width, height), videoMediaMetadata(width, height)";
+
+function mapDriveFile(file: DriveFile, collection: string): GalleryPhoto {
+  const isVideo = file.mimeType.startsWith("video/");
+  return {
+    id: file.id,
+    name: file.name,
+    mimeType: file.mimeType,
+    kind: isVideo ? "video" : "image",
+    width: isVideo
+      ? file.videoMediaMetadata?.width ?? 1920
+      : file.imageMediaMetadata?.width ?? 1600,
+    height: isVideo
+      ? file.videoMediaMetadata?.height ?? 1080
+      : file.imageMediaMetadata?.height ?? 1067,
+    collection,
+  };
+}
 
 async function listDriveFiles(
   query: string,
@@ -92,11 +118,11 @@ export async function fetchGalleryFromDrive(): Promise<GalleryData> {
   }
 
   try {
-    // 1. Fetch direct images in the root folder
-    const rootImages = await listDriveFiles(
-      `'${folderId}' in parents and mimeType contains 'image/' and trashed = false`,
+    // 1. Fetch direct images & videos in the root folder
+    const rootMedia = await listDriveFiles(
+      `'${folderId}' in parents and ${MEDIA_QUERY_FILTER}`,
       apiKey,
-      "id, name, mimeType, imageMediaMetadata(width, height)"
+      MEDIA_FIELDS
     );
 
     // 2. Fetch subfolders (each subfolder becomes a Pixieset-style collection tab)
@@ -106,26 +132,22 @@ export async function fetchGalleryFromDrive(): Promise<GalleryData> {
       "id, name, mimeType"
     );
 
-    const photos: GalleryPhoto[] = rootImages.map((file) => ({
-      id: file.id,
-      name: file.name,
-      mimeType: file.mimeType,
-      width: file.imageMediaMetadata?.width ?? 1600,
-      height: file.imageMediaMetadata?.height ?? 1067,
-      collection: subfolders.length > 0 ? "Highlights" : "All Photos",
-    }));
+    const rootCollection = subfolders.length > 0 ? "Highlights" : "All Photos";
+    const photos: GalleryPhoto[] = rootMedia.map((file) =>
+      mapDriveFile(file, rootCollection)
+    );
 
     const collectionSet = new Set<string>();
-    if (rootImages.length > 0 && subfolders.length > 0) {
+    if (rootMedia.length > 0 && subfolders.length > 0) {
       collectionSet.add("Highlights");
     }
 
     const subfolderResults = await Promise.all(
       subfolders.map(async (folder) => {
         const files = await listDriveFiles(
-          `'${folder.id}' in parents and mimeType contains 'image/' and trashed = false`,
+          `'${folder.id}' in parents and ${MEDIA_QUERY_FILTER}`,
           apiKey,
-          "id, name, mimeType, imageMediaMetadata(width, height)"
+          MEDIA_FIELDS
         );
         return { folderName: folder.name, files };
       })
@@ -136,14 +158,7 @@ export async function fetchGalleryFromDrive(): Promise<GalleryData> {
         collectionSet.add(folderName);
       }
       for (const file of files) {
-        photos.push({
-          id: file.id,
-          name: file.name,
-          mimeType: file.mimeType,
-          width: file.imageMediaMetadata?.width ?? 1600,
-          height: file.imageMediaMetadata?.height ?? 1067,
-          collection: folderName,
-        });
+        photos.push(mapDriveFile(file, folderName));
       }
     }
 
