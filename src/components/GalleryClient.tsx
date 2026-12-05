@@ -377,14 +377,13 @@ export function GalleryClient({
               )}
 
               {activePhoto.kind === "video" ? (
-                <video
+                <iframe
                   key={activePhoto.id}
-                  src={`/api/image/${activePhoto.id}?size=full`}
-                  poster={`/api/image/${activePhoto.id}?size=medium`}
-                  controls
-                  autoPlay
-                  playsInline
-                  className="max-h-[82vh] max-w-[92vw] w-auto h-auto bg-black"
+                  src={`https://drive.google.com/file/d/${activePhoto.id}/preview`}
+                  title={activePhoto.name}
+                  allow="autoplay; fullscreen"
+                  allowFullScreen
+                  className="w-[90vw] max-w-4xl aspect-video max-h-[82vh] border-0 bg-black"
                 />
               ) : (
                 <img
