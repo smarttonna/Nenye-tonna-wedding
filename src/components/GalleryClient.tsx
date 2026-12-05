@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import type { GalleryPhoto } from "@/lib/drive";
 
 interface GalleryClientProps {
@@ -21,7 +20,9 @@ export function GalleryClient({
   photos,
   lockedCollections = [],
 }: GalleryClientProps) {
-  const router = useRouter();
+  const [allPhotos, setAllPhotos] = useState<GalleryPhoto[]>(photos);
+  const [activeLockedCollections, setActiveLockedCollections] =
+    useState<string[]>(lockedCollections);
   const [collectionPin, setCollectionPin] = useState("");
   const [pinError, setPinError] = useState("");
   const [unlocking, setUnlocking] = useState(false);
@@ -85,22 +86,22 @@ export function GalleryClient({
   }, [favorites]);
 
   const filteredPhotos = useMemo(() => {
-    return photos.filter((photo) => {
+    return allPhotos.filter((photo) => {
       if (showFavoritesOnly && !favorites.has(photo.id)) return false;
       if (activeCollection !== "All" && photo.collection !== activeCollection) {
         return false;
       }
       return true;
     });
-  }, [photos, activeCollection, showFavoritesOnly, favorites]);
+  }, [allPhotos, activeCollection, showFavoritesOnly, favorites]);
 
   const heroPhoto = useMemo(() => {
-    const images = photos.filter((photo) => photo.kind === "image");
+    const images = allPhotos.filter((photo) => photo.kind === "image");
     return (
       images.find((photo) => /^cover(\.[^.]+)?$/i.test(photo.name.trim())) ??
       images[0]
     );
-  }, [photos]);
+  }, [allPhotos]);
   const activePhoto =
     selectedIndex !== null ? filteredPhotos[selectedIndex] ?? null : null;
 
@@ -271,7 +272,7 @@ export function GalleryClient({
                   className={`rounded-full px-4 py-1.5 text-xs uppercase tracking-[0.18em] font-medium border transition-all cursor-pointer ${palette}`}
                 >
                   {collection}
-                  {lockedCollections.includes(collection) ? " 🔒" : ""}
+                  {activeLockedCollections.includes(collection) ? " 🔒" : ""}
                 </button>
               );
             })}
@@ -288,7 +289,7 @@ export function GalleryClient({
                   : "bg-stone-100 text-stone-700 border-stone-300 hover:bg-stone-200"
               }`}
             >
-              All ({photos.length})
+              All ({allPhotos.length})
             </button>
           </div>
 
@@ -311,7 +312,7 @@ export function GalleryClient({
 
       {/* Masonry Photo Grid */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-10">
-        {!showFavoritesOnly && lockedCollections.includes(activeCollection) ? (
+        {!showFavoritesOnly && activeLockedCollections.includes(activeCollection) ? (
           <div className="py-16 flex justify-center">
             <form
               onSubmit={async (e) => {
@@ -332,9 +333,25 @@ export function GalleryClient({
                     setUnlocking(false);
                     return;
                   }
+                  const data = (await res.json()) as {
+                    unlocked?: boolean;
+                    photos?: GalleryPhoto[];
+                  };
+                  if (data.photos && data.photos.length > 0) {
+                    setAllPhotos((prev) => {
+                      const existingIds = new Set(prev.map((p) => p.id));
+                      const merged = [...prev];
+                      for (const item of data.photos ?? []) {
+                        if (!existingIds.has(item.id)) {
+                          merged.push(item);
+                        }
+                      }
+                      return merged;
+                    });
+                  }
+                  setActiveLockedCollections([]);
                   setCollectionPin("");
                   setUnlocking(false);
-                  router.refresh();
                 } catch {
                   setPinError("Something went wrong. Please try again.");
                   setUnlocking(false);

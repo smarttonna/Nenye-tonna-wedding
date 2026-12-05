@@ -1,4 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fetchGalleryFromDrive } from "@/lib/drive";
+
+function isPublicCollection(name: string): boolean {
+  const trimmed = name.trim();
+  return /^white\s*wedding$/i.test(trimmed) || /^videos?$/i.test(trimmed);
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,15 +17,13 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Incorrect PIN" }, { status: 401 });
       }
 
-      const response = NextResponse.json({ unlocked: true });
-      response.cookies.set("collection_unlocked", expectedCollectionPin, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: 60 * 60 * 24 * 7,
-      });
-      return response;
+      const gallery = await fetchGalleryFromDrive();
+      const lockedPhotos = gallery.photos.filter(
+        (photo) => !isPublicCollection(photo.collection)
+      );
+
+      // Return photos in-memory only (no cookie) so page refresh always requires the password again
+      return NextResponse.json({ unlocked: true, photos: lockedPhotos });
     }
 
     const expectedPin = process.env.GALLERY_PIN?.trim();

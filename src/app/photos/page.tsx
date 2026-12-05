@@ -82,17 +82,13 @@ async function GalleryContent() {
     );
   }
 
-  const collectionPin = process.env.COLLECTION_PIN?.trim() || "2014";
-  const isCollectionUnlocked =
-    cookieStore.get("collection_unlocked")?.value === collectionPin;
-
-  const lockedCollections = isCollectionUnlocked
-    ? []
-    : gallery.collections.filter((name) => !isPublicCollection(name));
-
-  const visiblePhotos = isCollectionUnlocked
-    ? gallery.photos
-    : gallery.photos.filter((photo) => isPublicCollection(photo.collection));
+  // Always start with private collections locked on every page load/refresh
+  const lockedCollections = gallery.collections.filter(
+    (name) => !isPublicCollection(name)
+  );
+  const visiblePhotos = gallery.photos.filter((photo) =>
+    isPublicCollection(photo.collection)
+  );
 
   return (
     <GalleryClient
