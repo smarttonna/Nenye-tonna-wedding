@@ -4,10 +4,15 @@ import { fetchGalleryFromDrive } from "@/lib/drive";
 import { GalleryClient } from "@/components/GalleryClient";
 import { PinGate } from "@/components/PinGate";
 
+function isPublicCollection(name: string): boolean {
+  const trimmed = name.trim();
+  return /^white\s*wedding$/i.test(trimmed) || /^videos?$/i.test(trimmed);
+}
+
 async function GalleryContent() {
+  const cookieStore = await cookies();
   const requiredPin = process.env.GALLERY_PIN?.trim();
   if (requiredPin) {
-    const cookieStore = await cookies();
     const unlockedCookie = cookieStore.get("gallery_unlocked")?.value;
     if (unlockedCookie !== requiredPin) {
       return (
@@ -77,12 +82,25 @@ async function GalleryContent() {
     );
   }
 
+  const collectionPin = process.env.COLLECTION_PIN?.trim() || "2014";
+  const isCollectionUnlocked =
+    cookieStore.get("collection_unlocked")?.value === collectionPin;
+
+  const lockedCollections = isCollectionUnlocked
+    ? []
+    : gallery.collections.filter((name) => !isPublicCollection(name));
+
+  const visiblePhotos = isCollectionUnlocked
+    ? gallery.photos
+    : gallery.photos.filter((photo) => isPublicCollection(photo.collection));
+
   return (
     <GalleryClient
       title={gallery.title}
       subtitle={gallery.subtitle}
       collections={gallery.collections}
-      photos={gallery.photos}
+      photos={visiblePhotos}
+      lockedCollections={lockedCollections}
     />
   );
 }

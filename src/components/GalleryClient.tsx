@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { GalleryPhoto } from "@/lib/drive";
 
 interface GalleryClientProps {
@@ -8,6 +9,7 @@ interface GalleryClientProps {
   subtitle: string;
   collections: string[];
   photos: GalleryPhoto[];
+  lockedCollections?: string[];
 }
 
 const FAVORITES_STORAGE_KEY = "wedding_gallery_favorites_v1";
@@ -17,7 +19,12 @@ export function GalleryClient({
   subtitle,
   collections,
   photos,
+  lockedCollections = [],
 }: GalleryClientProps) {
+  const router = useRouter();
+  const [collectionPin, setCollectionPin] = useState("");
+  const [pinError, setPinError] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
   const orderedCollections = useMemo(() => {
     const isWhiteWedding = (name: string) => /^white\s*wedding$/i.test(name.trim());
     const isVideos = (name: string) => /^videos?$/i.test(name.trim());
@@ -259,10 +266,12 @@ export function GalleryClient({
                   onClick={() => {
                     setActiveCollection(collection);
                     setShowFavoritesOnly(false);
+                    setPinError("");
                   }}
                   className={`rounded-full px-4 py-1.5 text-xs uppercase tracking-[0.18em] font-medium border transition-all cursor-pointer ${palette}`}
                 >
                   {collection}
+                  {lockedCollections.includes(collection) ? " 🔒" : ""}
                 </button>
               );
             })}
@@ -302,7 +311,75 @@ export function GalleryClient({
 
       {/* Masonry Photo Grid */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-10">
-        {filteredPhotos.length === 0 ? (
+        {!showFavoritesOnly && lockedCollections.includes(activeCollection) ? (
+          <div className="py-16 flex justify-center">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPinError("");
+                setUnlocking(true);
+                try {
+                  const res = await fetch("/api/unlock", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      pin: collectionPin,
+                      scope: "collection",
+                    }),
+                  });
+                  if (!res.ok) {
+                    setPinError("Incorrect password. Please try again.");
+                    setUnlocking(false);
+                    return;
+                  }
+                  setCollectionPin("");
+                  setUnlocking(false);
+                  router.refresh();
+                } catch {
+                  setPinError("Something went wrong. Please try again.");
+                  setUnlocking(false);
+                }
+              }}
+              className="w-full max-w-sm border border-stone-200 bg-white p-8 text-center space-y-5 shadow-sm"
+            >
+              <div className="space-y-1.5">
+                <p className="text-xs uppercase tracking-[0.25em] text-stone-400">
+                  Private Collection
+                </p>
+                <h2 className="font-serif text-3xl text-stone-900">
+                  {activeCollection}
+                </h2>
+                <p className="text-xs text-stone-500">
+                  Enter the password to view this folder.
+                </p>
+              </div>
+
+              <input
+                type="password"
+                inputMode="numeric"
+                placeholder="Enter Password"
+                value={collectionPin}
+                onChange={(e) => setCollectionPin(e.target.value)}
+                required
+                className="w-full px-4 py-3 text-center tracking-[0.3em] border border-stone-300 bg-[#faf9f6] text-stone-900 placeholder:tracking-normal placeholder:text-stone-400 focus:outline-none focus:border-stone-900"
+              />
+
+              {pinError && (
+                <p role="alert" className="text-xs text-red-600">
+                  {pinError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={unlocking}
+                className="w-full py-3 px-6 bg-stone-900 text-white text-xs uppercase tracking-[0.2em] hover:bg-stone-800 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {unlocking ? "Unlocking..." : "Unlock Folder"}
+              </button>
+            </form>
+          </div>
+        ) : filteredPhotos.length === 0 ? (
           <div className="py-24 text-center text-stone-500">
             <p className="text-sm uppercase tracking-[0.2em]">
               No photos match this filter yet.
