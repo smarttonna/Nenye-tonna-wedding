@@ -4,8 +4,9 @@ const FILE_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
 const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3/files";
 
 const SIZE_WIDTH_MAP: Record<string, number> = {
-  thumb: 900,
-  medium: 1800,
+  thumb: 600,
+  medium: 1400,
+  web: 1600,
 };
 
 export async function GET(
@@ -34,8 +35,8 @@ export async function GET(
   try {
     let mediaResponse: Response | null = null;
 
-    // Use Drive's resized thumbnail CDN for grid/lightbox preview images (works for both photos and videos)
-    if (!isDownload && size in SIZE_WIDTH_MAP) {
+    // Use Drive's resized thumbnail CDN for grid/lightbox previews and Web-size downloads
+    if ((!isDownload || size === "web") && size in SIZE_WIDTH_MAP) {
       const metaRes = await fetch(
         `${DRIVE_API_BASE}/${fileId}?fields=thumbnailLink,mimeType&key=${encodeURIComponent(apiKey)}&supportsAllDrives=true`,
         { next: { revalidate: 3600 } }

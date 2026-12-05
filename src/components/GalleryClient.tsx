@@ -31,7 +31,25 @@ export function GalleryClient({
   });
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [downloadPhoto, setDownloadPhoto] = useState<GalleryPhoto | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const downloadDialogRef = useRef<HTMLDialogElement>(null);
+
+  const openDownloadPicker = useCallback((photo: GalleryPhoto) => {
+    setDownloadPhoto(photo);
+    const dialog = downloadDialogRef.current;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  }, []);
+
+  const closeDownloadPicker = useCallback(() => {
+    const dialog = downloadDialogRef.current;
+    if (dialog && dialog.open) {
+      dialog.close();
+    }
+    setDownloadPhoto(null);
+  }, []);
 
   useEffect(() => {
     try {
@@ -124,35 +142,37 @@ export function GalleryClient({
 
   // Fallback light-dismiss for browsers without native dialog closedby="any" (e.g. Safari)
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
-
-    let pressedOutside = false;
-    const isOutside = (e: PointerEvent) => {
-      const rect = dialog.getBoundingClientRect();
-      return (
-        e.clientX < rect.left ||
-        e.clientX > rect.right ||
-        e.clientY < rect.top ||
-        e.clientY > rect.bottom
-      );
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) {
-        dialog.close();
-      }
-    };
-
-    dialog.addEventListener("pointerdown", onPointerDown);
-    dialog.addEventListener("pointerup", onPointerUp);
-    return () => {
-      dialog.removeEventListener("pointerdown", onPointerDown);
-      dialog.removeEventListener("pointerup", onPointerUp);
-    };
+    if ("closedBy" in HTMLDialogElement.prototype) return;
+    const dialogs = [dialogRef.current, downloadDialogRef.current].filter(
+      (d): d is HTMLDialogElement => d !== null
+    );
+    const cleanups = dialogs.map((dialog) => {
+      let pressedOutside = false;
+      const isOutside = (e: PointerEvent) => {
+        const rect = dialog.getBoundingClientRect();
+        return (
+          e.clientX < rect.left ||
+          e.clientX > rect.right ||
+          e.clientY < rect.top ||
+          e.clientY > rect.bottom
+        );
+      };
+      const onPointerDown = (e: PointerEvent) => {
+        pressedOutside = isOutside(e);
+      };
+      const onPointerUp = (e: PointerEvent) => {
+        if (pressedOutside && isOutside(e)) {
+          dialog.close();
+        }
+      };
+      dialog.addEventListener("pointerdown", onPointerDown);
+      dialog.addEventListener("pointerup", onPointerUp);
+      return () => {
+        dialog.removeEventListener("pointerdown", onPointerDown);
+        dialog.removeEventListener("pointerup", onPointerUp);
+      };
+    });
+    return () => cleanups.forEach((fn) => fn());
   }, []);
 
   return (
@@ -301,15 +321,30 @@ export function GalleryClient({
                       <span aria-hidden="true">{isFav ? "♥" : "♡"}</span>
                     </button>
 
-                    <a
-                      href={`/api/image/${photo.id}?download=1&name=${encodeURIComponent(photo.name)}`}
-                      download={photo.name}
-                      onClick={(e) => e.stopPropagation()}
-                      aria-label={`Download ${photo.name}`}
-                      className="pointer-events-auto h-9 px-3 flex items-center justify-center rounded-full bg-white/90 text-stone-900 text-xs uppercase tracking-wider hover:bg-white transition-colors"
-                    >
-                      ↓
-                    </a>
+                    {photo.kind === "video" ? (
+                      <a
+                        href={`https://drive.google.com/uc?export=download&id=${photo.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`Download ${photo.name}`}
+                        className="pointer-events-auto h-9 px-3 flex items-center justify-center rounded-full bg-white/90 text-stone-900 text-xs uppercase tracking-wider hover:bg-white transition-colors"
+                      >
+                        ↓
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openDownloadPicker(photo);
+                        }}
+                        aria-label={`Download ${photo.name}`}
+                        className="pointer-events-auto h-9 px-3 flex items-center justify-center rounded-full bg-white/90 text-stone-900 text-xs uppercase tracking-wider hover:bg-white transition-colors cursor-pointer"
+                      >
+                        ↓
+                      </button>
+                    )}
                   </div>
                 </figure>
               );
@@ -345,13 +380,24 @@ export function GalleryClient({
                 >
                   {favorites.has(activePhoto.id) ? "♥ Saved" : "♡ Save"}
                 </button>
-                <a
-                  href={`/api/image/${activePhoto.id}?download=1&name=${encodeURIComponent(activePhoto.name)}`}
-                  download={activePhoto.name}
-                  className="px-3 py-1.5 rounded-full bg-white text-stone-900 hover:bg-stone-200 text-xs uppercase tracking-wider font-medium transition-colors"
-                >
-                  Download
-                </a>
+                {activePhoto.kind === "video" ? (
+                  <a
+                    href={`https://drive.google.com/uc?export=download&id=${activePhoto.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-full bg-white text-stone-900 hover:bg-stone-200 text-xs uppercase tracking-wider font-medium transition-colors"
+                  >
+                    Download
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openDownloadPicker(activePhoto)}
+                    className="px-3 py-1.5 rounded-full bg-white text-stone-900 hover:bg-stone-200 text-xs uppercase tracking-wider font-medium transition-colors cursor-pointer"
+                  >
+                    Download
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={closeLightbox}
@@ -403,6 +449,80 @@ export function GalleryClient({
                   ›
                 </button>
               )}
+            </div>
+          </div>
+        )}
+      </dialog>
+
+      {/* Pixieset-style Download Quality Picker Dialog */}
+      <dialog
+        ref={downloadDialogRef}
+        {...({ closedby: "any" } as Record<string, string>)}
+        aria-labelledby="download-dialog-title"
+        onClose={() => setDownloadPhoto(null)}
+        className="m-auto w-full max-w-sm bg-white text-stone-900 p-6 border border-stone-200 shadow-2xl focus:outline-none"
+      >
+        {downloadPhoto && (
+          <div className="space-y-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.2em] text-stone-400">
+                  Download Photo
+                </p>
+                <h2
+                  id="download-dialog-title"
+                  className="font-serif text-2xl text-stone-900 mt-0.5 truncate max-w-[260px]"
+                >
+                  {downloadPhoto.name}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={closeDownloadPicker}
+                aria-label="Close download options"
+                className="h-8 w-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-xs text-stone-600 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <a
+                href={`/api/image/${downloadPhoto.id}?size=web&download=1&name=${encodeURIComponent(downloadPhoto.name)}`}
+                download={downloadPhoto.name}
+                onClick={closeDownloadPicker}
+                className="block w-full p-4 border border-stone-200 hover:border-stone-900 transition-colors group"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs uppercase tracking-[0.18em] font-medium text-stone-900">
+                    Web Size
+                  </span>
+                  <span className="text-xs text-stone-400 group-hover:text-stone-900">
+                    1600px ↓
+                  </span>
+                </div>
+                <p className="text-xs text-stone-500 mt-1">
+                  Fast download, ideal for sharing &amp; social media.
+                </p>
+              </a>
+
+              <a
+                href={`https://drive.google.com/uc?export=download&id=${downloadPhoto.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={closeDownloadPicker}
+                className="block w-full p-4 border border-stone-900 bg-stone-900 text-white hover:bg-stone-800 transition-colors"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs uppercase tracking-[0.18em] font-medium">
+                    High Quality (Original)
+                  </span>
+                  <span className="text-xs text-white/75">Full Res ↓</span>
+                </div>
+                <p className="text-xs text-white/75 mt-1">
+                  Full camera resolution, best for printing &amp; archiving.
+                </p>
+              </a>
             </div>
           </div>
         )}
