@@ -54,7 +54,12 @@ export function GalleryClient({
     });
   }, [photos, activeCollection, showFavoritesOnly, favorites]);
 
-  const heroPhoto = photos[0];
+  const heroPhoto = useMemo(() => {
+    return (
+      photos.find((photo) => /^cover(\.[^.]+)?$/i.test(photo.name.trim())) ??
+      photos[0]
+    );
+  }, [photos]);
   const activePhoto =
     selectedIndex !== null ? filteredPhotos[selectedIndex] ?? null : null;
 
