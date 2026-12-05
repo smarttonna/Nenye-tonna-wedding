@@ -493,20 +493,20 @@ export function GalleryClient({
         {...({ closedby: "any" } as Record<string, string>)}
         aria-label="Photo lightbox"
         onClose={() => setSelectedIndex(null)}
-        className="m-auto max-w-[95vw] max-h-[92vh] w-fit bg-transparent p-0 border-0 text-white focus:outline-none"
+        className="m-auto w-[95vw] max-w-5xl max-h-[92vh] bg-transparent p-0 border-0 text-white focus:outline-none"
       >
         {activePhoto && (
-          <div className="relative flex flex-col items-center">
+          <div className="relative w-full flex flex-col items-center">
             {/* Top Bar */}
-            <div className="w-full flex items-center justify-between gap-4 pb-3 px-1">
-              <span className="text-xs tracking-wider text-white/75 truncate max-w-[45vw]">
+            <div className="w-full shrink-0 flex items-center justify-between gap-2 pb-3 px-1">
+              <span className="text-xs tracking-wider text-white/75 truncate min-w-0">
                 {activePhoto.name} ({(selectedIndex ?? 0) + 1} / {filteredPhotos.length})
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => toggleFavorite(activePhoto.id)}
-                  className="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                  className="whitespace-nowrap px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs uppercase tracking-wider transition-colors cursor-pointer"
                 >
                   {favorites.has(activePhoto.id) ? "♥ Saved" : "♡ Save"}
                 </button>
@@ -515,7 +515,7 @@ export function GalleryClient({
                     href={`https://drive.google.com/uc?export=download&id=${activePhoto.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-1.5 rounded-full bg-white text-stone-900 hover:bg-stone-200 text-xs uppercase tracking-wider font-medium transition-colors"
+                    className="whitespace-nowrap px-3 py-1.5 rounded-full bg-white text-stone-900 hover:bg-stone-200 text-xs uppercase tracking-wider font-medium transition-colors"
                   >
                     Download
                   </a>
@@ -523,7 +523,7 @@ export function GalleryClient({
                   <button
                     type="button"
                     onClick={() => openDownloadPicker(activePhoto)}
-                    className="px-3 py-1.5 rounded-full bg-white text-stone-900 hover:bg-stone-200 text-xs uppercase tracking-wider font-medium transition-colors cursor-pointer"
+                    className="whitespace-nowrap px-3 py-1.5 rounded-full bg-white text-stone-900 hover:bg-stone-200 text-xs uppercase tracking-wider font-medium transition-colors cursor-pointer"
                   >
                     Download
                   </button>
@@ -532,21 +532,21 @@ export function GalleryClient({
                   type="button"
                   onClick={closeLightbox}
                   aria-label="Close lightbox"
-                  className="h-8 w-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm transition-colors cursor-pointer"
+                  className="shrink-0 h-8 w-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm transition-colors cursor-pointer"
                 >
                   ✕
                 </button>
               </div>
             </div>
 
-            {/* Image + Prev/Next Controls */}
-            <div className="relative flex items-center justify-center">
+            {/* Image / Video + Prev/Next Controls */}
+            <div className="relative w-full min-h-[50vh] max-h-[78vh] flex items-center justify-center">
               {filteredPhotos.length > 1 && (
                 <button
                   type="button"
                   onClick={showPrev}
                   aria-label="Previous photo"
-                  className="absolute left-2 sm:left-4 z-10 h-10 w-10 rounded-full bg-black/50 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer"
+                  className="absolute left-2 sm:left-4 z-10 h-10 w-10 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center transition-colors cursor-pointer"
                 >
                   ‹
                 </button>
@@ -559,13 +559,16 @@ export function GalleryClient({
                   title={activePhoto.name}
                   allow="autoplay; fullscreen"
                   allowFullScreen
-                  className="w-[90vw] max-w-4xl aspect-video max-h-[82vh] border-0 bg-black"
+                  className="w-full aspect-video max-h-[78vh] border-0 bg-black rounded-sm"
                 />
               ) : (
                 <img
+                  key={activePhoto.id}
                   src={`/api/image/${activePhoto.id}?size=medium`}
                   alt={activePhoto.name}
-                  className="max-h-[82vh] max-w-[92vw] w-auto h-auto object-contain select-none"
+                  width={activePhoto.width}
+                  height={activePhoto.height}
+                  className="max-h-[78vh] max-w-full w-auto h-auto object-contain select-none rounded-sm"
                 />
               )}
 
@@ -574,7 +577,7 @@ export function GalleryClient({
                   type="button"
                   onClick={showNext}
                   aria-label="Next photo"
-                  className="absolute right-2 sm:right-4 z-10 h-10 w-10 rounded-full bg-black/50 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer"
+                  className="absolute right-2 sm:right-4 z-10 h-10 w-10 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center transition-colors cursor-pointer"
                 >
                   ›
                 </button>
