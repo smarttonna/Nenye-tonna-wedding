@@ -227,24 +227,45 @@ export function GalleryClient({
         className="sticky top-0 z-20 bg-[#faf9f6]/95 backdrop-blur border-b border-stone-200"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-5">
-            {orderedCollections.map((collection) => (
-              <button
-                key={collection}
-                type="button"
-                onClick={() => {
-                  setActiveCollection(collection);
-                  setShowFavoritesOnly(false);
-                }}
-                className={`text-xs uppercase tracking-[0.2em] pb-1 border-b-2 transition-colors cursor-pointer ${
-                  activeCollection === collection && !showFavoritesOnly
-                    ? "border-stone-900 text-stone-900 font-medium"
-                    : "border-transparent text-stone-500 hover:text-stone-900"
-                }`}
-              >
-                {collection}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            {orderedCollections.map((collection, idx) => {
+              const isActive =
+                activeCollection === collection && !showFavoritesOnly;
+              const lower = collection.trim().toLowerCase();
+
+              let palette =
+                idx % 2 === 0
+                  ? isActive
+                    ? "bg-emerald-800 text-white border-emerald-800 shadow-sm"
+                    : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
+                  : isActive
+                    ? "bg-indigo-800 text-white border-indigo-800 shadow-sm"
+                    : "bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100";
+
+              if (/^white\s*wedding$/.test(lower)) {
+                palette = isActive
+                  ? "bg-amber-800 text-white border-amber-800 shadow-sm"
+                  : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100";
+              } else if (/^videos?$/.test(lower)) {
+                palette = isActive
+                  ? "bg-rose-800 text-white border-rose-800 shadow-sm"
+                  : "bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100";
+              }
+
+              return (
+                <button
+                  key={collection}
+                  type="button"
+                  onClick={() => {
+                    setActiveCollection(collection);
+                    setShowFavoritesOnly(false);
+                  }}
+                  className={`rounded-full px-4 py-1.5 text-xs uppercase tracking-[0.18em] font-medium border transition-all cursor-pointer ${palette}`}
+                >
+                  {collection}
+                </button>
+              );
+            })}
 
             <button
               type="button"
@@ -252,10 +273,10 @@ export function GalleryClient({
                 setActiveCollection("All");
                 setShowFavoritesOnly(false);
               }}
-              className={`text-xs uppercase tracking-[0.2em] pb-1 border-b-2 transition-colors cursor-pointer ${
+              className={`rounded-full px-4 py-1.5 text-xs uppercase tracking-[0.18em] font-medium border transition-all cursor-pointer ${
                 activeCollection === "All" && !showFavoritesOnly
-                  ? "border-stone-900 text-stone-900 font-medium"
-                  : "border-transparent text-stone-500 hover:text-stone-900"
+                  ? "bg-stone-900 text-white border-stone-900 shadow-sm"
+                  : "bg-stone-100 text-stone-700 border-stone-300 hover:bg-stone-200"
               }`}
             >
               All ({photos.length})
@@ -266,10 +287,10 @@ export function GalleryClient({
             <button
               type="button"
               onClick={() => setShowFavoritesOnly((prev) => !prev)}
-              className={`inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] px-3 py-1.5 border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-2 rounded-full text-xs uppercase tracking-[0.18em] font-medium px-4 py-1.5 border transition-all cursor-pointer ${
                 showFavoritesOnly
-                  ? "border-stone-900 bg-stone-900 text-white"
-                  : "border-stone-300 text-stone-700 hover:border-stone-800"
+                  ? "border-pink-700 bg-pink-700 text-white shadow-sm"
+                  : "border-pink-200 bg-pink-50 text-pink-800 hover:bg-pink-100"
               }`}
             >
               <span aria-hidden="true">{showFavoritesOnly ? "♥" : "♡"}</span>
