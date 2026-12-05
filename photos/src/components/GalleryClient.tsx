@@ -1,0 +1,385 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { GalleryPhoto } from "@/lib/drive";
+
+interface GalleryClientProps {
+  title: string;
+  subtitle: string;
+  collections: string[];
+  photos: GalleryPhoto[];
+}
+
+const FAVORITES_STORAGE_KEY = "wedding_gallery_favorites_v1";
+
+export function GalleryClient({
+  title,
+  subtitle,
+  collections,
+  photos,
+}: GalleryClientProps) {
+  const [activeCollection, setActiveCollection] = useState<string>("All");
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [favorites, setFavorites] = useState<Set<string>>(() => {
+    if (typeof window === "undefined") return new Set();
+    try {
+      const saved = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+      return saved ? new Set(JSON.parse(saved) as string[]) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        FAVORITES_STORAGE_KEY,
+        JSON.stringify(Array.from(favorites))
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [favorites]);
+
+  const filteredPhotos = useMemo(() => {
+    return photos.filter((photo) => {
+      if (showFavoritesOnly && !favorites.has(photo.id)) return false;
+      if (activeCollection !== "All" && photo.collection !== activeCollection) {
+        return false;
+      }
+      return true;
+    });
+  }, [photos, activeCollection, showFavoritesOnly, favorites]);
+
+  const heroPhoto = photos[0];
+  const activePhoto =
+    selectedIndex !== null ? filteredPhotos[selectedIndex] ?? null : null;
+
+  const toggleFavorite = useCallback((id: string) => {
+    setFavorites((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  const openLightbox = useCallback((index: number) => {
+    setSelectedIndex(index);
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  }, []);
+
+  const closeLightbox = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (dialog && dialog.open) {
+      dialog.close();
+    }
+    setSelectedIndex(null);
+  }, []);
+
+  const showPrev = useCallback(() => {
+    setSelectedIndex((prev) => {
+      if (prev === null || filteredPhotos.length === 0) return prev;
+      return (prev - 1 + filteredPhotos.length) % filteredPhotos.length;
+    });
+  }, [filteredPhotos.length]);
+
+  const showNext = useCallback(() => {
+    setSelectedIndex((prev) => {
+      if (prev === null || filteredPhotos.length === 0) return prev;
+      return (prev + 1) % filteredPhotos.length;
+    });
+  }, [filteredPhotos.length]);
+
+  // Keyboard navigation while lightbox is open
+  useEffect(() => {
+    if (selectedIndex === null) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        showPrev();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        showNext();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedIndex, showPrev, showNext]);
+
+  // Fallback light-dismiss for browsers without native dialog closedby="any" (e.g. Safari)
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
+
+    let pressedOutside = false;
+    const isOutside = (e: PointerEvent) => {
+      const rect = dialog.getBoundingClientRect();
+      return (
+        e.clientX < rect.left ||
+        e.clientX > rect.right ||
+        e.clientY < rect.top ||
+        e.clientY > rect.bottom
+      );
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) {
+        dialog.close();
+      }
+    };
+
+    dialog.addEventListener("pointerdown", onPointerDown);
+    dialog.addEventListener("pointerup", onPointerUp);
+    return () => {
+      dialog.removeEventListener("pointerdown", onPointerDown);
+      dialog.removeEventListener("pointerup", onPointerUp);
+    };
+  }, []);
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Pixieset-style Hero Cover */}
+      {heroPhoto && (
+        <header className="relative h-[85vh] min-h-[520px] w-full overflow-hidden bg-stone-900">
+          <img
+            src={`/api/image/${heroPhoto.id}?size=medium`}
+            alt={title}
+            fetchPriority="high"
+            className="h-full w-full object-cover opacity-80"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/30" />
+
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-white px-6">
+            <p className="text-xs uppercase tracking-[0.3em] text-white/80 mb-3">
+              {subtitle}
+            </p>
+            <h1 className="font-serif text-5xl sm:text-7xl font-normal tracking-wide uppercase mb-8">
+              {title}
+            </h1>
+            <a
+              href="#gallery"
+              className="px-8 py-3 border border-white/80 text-xs uppercase tracking-[0.25em] text-white hover:bg-white hover:text-stone-900 transition-colors"
+            >
+              View Gallery
+            </a>
+          </div>
+        </header>
+      )}
+
+      {/* Sticky Gallery Toolbar */}
+      <nav
+        id="gallery"
+        aria-label="Gallery filters"
+        className="sticky top-0 z-20 bg-[#faf9f6]/95 backdrop-blur border-b border-stone-200"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-5">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveCollection("All");
+                setShowFavoritesOnly(false);
+              }}
+              className={`text-xs uppercase tracking-[0.2em] pb-1 border-b-2 transition-colors cursor-pointer ${
+                activeCollection === "All" && !showFavoritesOnly
+                  ? "border-stone-900 text-stone-900 font-medium"
+                  : "border-transparent text-stone-500 hover:text-stone-900"
+              }`}
+            >
+              All ({photos.length})
+            </button>
+
+            {collections.map((collection) => (
+              <button
+                key={collection}
+                type="button"
+                onClick={() => {
+                  setActiveCollection(collection);
+                  setShowFavoritesOnly(false);
+                }}
+                className={`text-xs uppercase tracking-[0.2em] pb-1 border-b-2 transition-colors cursor-pointer ${
+                  activeCollection === collection && !showFavoritesOnly
+                    ? "border-stone-900 text-stone-900 font-medium"
+                    : "border-transparent text-stone-500 hover:text-stone-900"
+                }`}
+              >
+                {collection}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setShowFavoritesOnly((prev) => !prev)}
+              className={`inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] px-3 py-1.5 border transition-colors cursor-pointer ${
+                showFavoritesOnly
+                  ? "border-stone-900 bg-stone-900 text-white"
+                  : "border-stone-300 text-stone-700 hover:border-stone-800"
+              }`}
+            >
+              <span aria-hidden="true">{showFavoritesOnly ? "♥" : "♡"}</span>
+              Favorites ({favorites.size})
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      {/* Masonry Photo Grid */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-10">
+        {filteredPhotos.length === 0 ? (
+          <div className="py-24 text-center text-stone-500">
+            <p className="text-sm uppercase tracking-[0.2em]">
+              No photos match this filter yet.
+            </p>
+          </div>
+        ) : (
+          <div className="columns-1 sm:columns-2 lg:columns-3 gap-4 space-y-4">
+            {filteredPhotos.map((photo, index) => {
+              const isFav = favorites.has(photo.id);
+              return (
+                <figure
+                  key={photo.id}
+                  className="group relative break-inside-avoid overflow-hidden bg-stone-200"
+                >
+                  <button
+                    type="button"
+                    onClick={() => openLightbox(index)}
+                    className="block w-full text-left cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
+                    aria-label={`View ${photo.name}`}
+                  >
+                    <img
+                      src={`/api/image/${photo.id}?size=thumb`}
+                      alt={photo.name}
+                      width={photo.width}
+                      height={photo.height}
+                      loading="lazy"
+                      className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
+                    />
+                  </button>
+
+                  {/* Hover Action Overlay */}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3 flex items-center justify-end gap-2 bg-gradient-to-t from-black/60 via-black/20 to-transparent opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFavorite(photo.id);
+                      }}
+                      aria-label={isFav ? "Remove from favorites" : "Add to favorites"}
+                      className="pointer-events-auto h-9 w-9 flex items-center justify-center rounded-full bg-white/90 text-stone-900 hover:bg-white transition-colors cursor-pointer"
+                    >
+                      <span aria-hidden="true">{isFav ? "♥" : "♡"}</span>
+                    </button>
+
+                    <a
+                      href={`/api/image/${photo.id}?download=1&name=${encodeURIComponent(photo.name)}`}
+                      download={photo.name}
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`Download ${photo.name}`}
+                      className="pointer-events-auto h-9 px-3 flex items-center justify-center rounded-full bg-white/90 text-stone-900 text-xs uppercase tracking-wider hover:bg-white transition-colors"
+                    >
+                      ↓
+                    </a>
+                  </div>
+                </figure>
+              );
+            })}
+          </div>
+        )}
+      </main>
+
+      <footer className="border-t border-stone-200 py-8 text-center text-xs uppercase tracking-[0.2em] text-stone-400">
+        {title} • Powered by Google Drive &amp; Vercel
+      </footer>
+
+      {/* Native Lightbox Modal */}
+      <dialog
+        ref={dialogRef}
+        {...({ closedby: "any" } as Record<string, string>)}
+        aria-label="Photo lightbox"
+        onClose={() => setSelectedIndex(null)}
+        className="m-auto max-w-[95vw] max-h-[92vh] w-fit bg-transparent p-0 border-0 text-white focus:outline-none"
+      >
+        {activePhoto && (
+          <div className="relative flex flex-col items-center">
+            {/* Top Bar */}
+            <div className="w-full flex items-center justify-between gap-4 pb-3 px-1">
+              <span className="text-xs tracking-wider text-white/75 truncate max-w-[45vw]">
+                {activePhoto.name} ({(selectedIndex ?? 0) + 1} / {filteredPhotos.length})
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleFavorite(activePhoto.id)}
+                  className="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                >
+                  {favorites.has(activePhoto.id) ? "♥ Saved" : "♡ Save"}
+                </button>
+                <a
+                  href={`/api/image/${activePhoto.id}?download=1&name=${encodeURIComponent(activePhoto.name)}`}
+                  download={activePhoto.name}
+                  className="px-3 py-1.5 rounded-full bg-white text-stone-900 hover:bg-stone-200 text-xs uppercase tracking-wider font-medium transition-colors"
+                >
+                  Download
+                </a>
+                <button
+                  type="button"
+                  onClick={closeLightbox}
+                  aria-label="Close lightbox"
+                  className="h-8 w-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm transition-colors cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {/* Image + Prev/Next Controls */}
+            <div className="relative flex items-center justify-center">
+              {filteredPhotos.length > 1 && (
+                <button
+                  type="button"
+                  onClick={showPrev}
+                  aria-label="Previous photo"
+                  className="absolute left-2 sm:left-4 z-10 h-10 w-10 rounded-full bg-black/50 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  ‹
+                </button>
+              )}
+
+              <img
+                src={`/api/image/${activePhoto.id}?size=medium`}
+                alt={activePhoto.name}
+                className="max-h-[82vh] max-w-[92vw] w-auto h-auto object-contain select-none"
+              />
+
+              {filteredPhotos.length > 1 && (
+                <button
+                  type="button"
+                  onClick={showNext}
+                  aria-label="Next photo"
+                  className="absolute right-2 sm:right-4 z-10 h-10 w-10 rounded-full bg-black/50 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  ›
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </dialog>
+    </div>
+  );
+}
