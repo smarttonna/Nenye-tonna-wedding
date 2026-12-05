@@ -18,7 +18,22 @@ export function GalleryClient({
   collections,
   photos,
 }: GalleryClientProps) {
-  const [activeCollection, setActiveCollection] = useState<string>("All");
+  const orderedCollections = useMemo(() => {
+    const isWhiteWedding = (name: string) => /^white\s*wedding$/i.test(name.trim());
+    const isVideos = (name: string) => /^videos?$/i.test(name.trim());
+
+    const first = collections.filter(isWhiteWedding);
+    const last = collections.filter(isVideos);
+    const middle = collections.filter(
+      (name) => !isWhiteWedding(name) && !isVideos(name)
+    );
+
+    return [...first, ...middle, ...last];
+  }, [collections]);
+
+  const [activeCollection, setActiveCollection] = useState<string>(
+    () => orderedCollections[0] ?? "All"
+  );
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [favorites, setFavorites] = useState<Set<string>>(() => {
     if (typeof window === "undefined") return new Set();
@@ -213,22 +228,7 @@ export function GalleryClient({
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2 sm:gap-5">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveCollection("All");
-                setShowFavoritesOnly(false);
-              }}
-              className={`text-xs uppercase tracking-[0.2em] pb-1 border-b-2 transition-colors cursor-pointer ${
-                activeCollection === "All" && !showFavoritesOnly
-                  ? "border-stone-900 text-stone-900 font-medium"
-                  : "border-transparent text-stone-500 hover:text-stone-900"
-              }`}
-            >
-              All ({photos.length})
-            </button>
-
-            {collections.map((collection) => (
+            {orderedCollections.map((collection) => (
               <button
                 key={collection}
                 type="button"
@@ -245,6 +245,21 @@ export function GalleryClient({
                 {collection}
               </button>
             ))}
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveCollection("All");
+                setShowFavoritesOnly(false);
+              }}
+              className={`text-xs uppercase tracking-[0.2em] pb-1 border-b-2 transition-colors cursor-pointer ${
+                activeCollection === "All" && !showFavoritesOnly
+                  ? "border-stone-900 text-stone-900 font-medium"
+                  : "border-transparent text-stone-500 hover:text-stone-900"
+              }`}
+            >
+              All ({photos.length})
+            </button>
           </div>
 
           <div className="flex items-center gap-4">
