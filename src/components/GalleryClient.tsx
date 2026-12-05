@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GalleryPhoto } from "@/lib/drive";
+import { BackgroundMusic } from "@/components/BackgroundMusic";
 
 interface GalleryClientProps {
   title: string;
@@ -660,6 +661,8 @@ export function GalleryClient({
           </div>
         )}
       </dialog>
+
+      <BackgroundMusic pauseForVideo={activePhoto?.kind === "video"} />
     </div>
   );
 }
