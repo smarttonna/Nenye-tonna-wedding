@@ -14,37 +14,50 @@ export function BackgroundMusic({ pauseForVideo = false }: BackgroundMusicProps)
   const manuallyPausedRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
 
-  // Attempt soft autoplay on mount and on first user interaction if browser blocks autoplay
+  // Attempt autoplay immediately and on any user gesture until playback succeeds
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     audio.volume = TARGET_VOLUME;
 
+    let unlocked = false;
+    const events = [
+      "click",
+      "touchstart",
+      "touchend",
+      "pointerdown",
+      "keydown",
+    ] as const;
+
+    const cleanup = () => {
+      for (const evt of events) {
+        window.removeEventListener(evt, tryPlay);
+      }
+      audio.removeEventListener("canplay", tryPlay);
+    };
+
     const tryPlay = () => {
-      if (manuallyPausedRef.current || pauseForVideo || !audio.paused) return;
+      if (unlocked || manuallyPausedRef.current || pauseForVideo) return;
+      audio.volume = TARGET_VOLUME;
       audio
         .play()
         .then(() => {
+          unlocked = true;
           setIsPlaying(true);
+          cleanup();
         })
         .catch(() => {
-          // Browser requires user gesture; first-interaction listener below will start it
+          // Browser blocked unmuted autoplay until a qualifying user gesture
         });
     };
 
     tryPlay();
+    audio.addEventListener("canplay", tryPlay);
+    for (const evt of events) {
+      window.addEventListener(evt, tryPlay, { passive: true });
+    }
 
-    const onFirstInteraction = () => {
-      tryPlay();
-    };
-
-    window.addEventListener("pointerdown", onFirstInteraction, { once: true });
-    window.addEventListener("keydown", onFirstInteraction, { once: true });
-
-    return () => {
-      window.removeEventListener("pointerdown", onFirstInteraction);
-      window.removeEventListener("keydown", onFirstInteraction);
-    };
+    return cleanup;
   }, [pauseForVideo]);
 
   // Pause background music automatically while watching a video in the lightbox
@@ -54,7 +67,12 @@ export function BackgroundMusic({ pauseForVideo = false }: BackgroundMusicProps)
 
     if (pauseForVideo && !audio.paused) {
       audio.pause();
-    } else if (!pauseForVideo && !manuallyPausedRef.current && audio.paused && isPlaying) {
+    } else if (
+      !pauseForVideo &&
+      !manuallyPausedRef.current &&
+      audio.paused &&
+      isPlaying
+    ) {
       audio.play().catch(() => {});
     }
   }, [pauseForVideo, isPlaying]);
@@ -82,6 +100,7 @@ export function BackgroundMusic({ pauseForVideo = false }: BackgroundMusicProps)
       <audio
         ref={audioRef}
         src={AUDIO_SRC}
+        autoPlay
         preload="auto"
         loop
         onPlay={() => setIsPlaying(true)}
