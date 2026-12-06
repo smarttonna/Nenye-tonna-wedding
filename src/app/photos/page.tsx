@@ -4,9 +4,8 @@ import { fetchGalleryFromDrive } from "@/lib/drive";
 import { GalleryClient } from "@/components/GalleryClient";
 import { PinGate } from "@/components/PinGate";
 
-function isPublicCollection(name: string): boolean {
-  const trimmed = name.trim();
-  return /^white\s*wedding$/i.test(trimmed) || /^videos?$/i.test(trimmed);
+function isLockedCollection(name: string): boolean {
+  return /pictures/i.test(name.trim());
 }
 
 async function GalleryContent() {
@@ -82,12 +81,12 @@ async function GalleryContent() {
     );
   }
 
-  // Always start with private collections locked on every page load/refresh
-  const lockedCollections = gallery.collections.filter(
-    (name) => !isPublicCollection(name)
+  // Always start with "pictures" collections locked on every page load/refresh
+  const lockedCollections = gallery.collections.filter((name) =>
+    isLockedCollection(name)
   );
-  const visiblePhotos = gallery.photos.filter((photo) =>
-    isPublicCollection(photo.collection)
+  const visiblePhotos = gallery.photos.filter(
+    (photo) => !isLockedCollection(photo.collection)
   );
 
   return (

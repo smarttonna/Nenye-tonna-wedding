@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchGalleryFromDrive } from "@/lib/drive";
 
-function isPublicCollection(name: string): boolean {
-  const trimmed = name.trim();
-  return /^white\s*wedding$/i.test(trimmed) || /^videos?$/i.test(trimmed);
+function isLockedCollection(name: string): boolean {
+  return /pictures/i.test(name.trim());
 }
 
 export async function POST(request: NextRequest) {
@@ -18,8 +17,8 @@ export async function POST(request: NextRequest) {
       }
 
       const gallery = await fetchGalleryFromDrive();
-      const lockedPhotos = gallery.photos.filter(
-        (photo) => !isPublicCollection(photo.collection)
+      const lockedPhotos = gallery.photos.filter((photo) =>
+        isLockedCollection(photo.collection)
       );
 
       // Return photos in-memory only (no cookie) so page refresh always requires the password again
