@@ -662,7 +662,11 @@ export function GalleryClient({
         )}
       </dialog>
 
-      <BackgroundMusic pauseForVideo={activePhoto?.kind === "video"} />
+      <BackgroundMusic
+        title={title}
+        subtitle={subtitle}
+        pauseForVideo={activePhoto?.kind === "video"}
+      />
     </div>
   );
 }
